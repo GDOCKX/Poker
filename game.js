@@ -52,6 +52,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) ac?.suspend(); else ac?.resume(); });
 
   // ---------- Career and memory ----------
+  const picture = id => window.PACKED?.[id] || `style-${id}.jpg`; // PACKED: pictures inside the offline copy
   const career = Career.career(shelf), rivals = Career.memory(shelf), TABLES = Career.TABLES, CKEY = 'holdem-save-career';
   const event = () => G?.opt.career ?? null, lookId = () => { const c = event(); return c ? TABLES[c.t].look : set.look; }; // a career table comes with its own style
 
@@ -438,7 +439,7 @@
     $('cBank').replaceChildren(...cards([[num(c.bank), 'in the bank'], [`${c.beaten.filter(x => x).length} of ${TABLES.length}`, 'bosses beaten'], [num(c.best), 'most ever']]));
     $('cNote').textContent = active ? `You are still playing at ${LOOKS[TABLES[active.t].look].name}${active.boss ? ` against ${TABLES[active.t].boss}` : ''}. Entering another table gives up that seat and its entry fee.` : lent ? `You are out of money. ${DEALER} lends you ${num(lent)}, and takes it back from your next prize.` : c.debt ? `You owe ${DEALER} ${num(c.debt)}. It comes out of your next prize.` : career.champion ? 'You are the champion of all five tables. Every chair stays open.' : 'Win a table to be invited by its boss. Beat the boss to open the next table.';
     $('cTables').replaceChildren(...TABLES.map((T, t) => {
-      const open = career.open(t), row = el('div', null, open ? 'stop' : 'stop shut'), im = new Image(), text = el('div'), acts = el('div', null, 'go'), l = LOOKS[T.look], here = active?.t === t; im.src = `style-${T.look}.jpg`; im.alt = '';
+      const open = career.open(t), row = el('div', null, open ? 'stop' : 'stop shut'), im = new Image(), text = el('div'), acts = el('div', null, 'go'), l = LOOKS[T.look], here = active?.t === t; im.src = picture(T.look); im.alt = '';
       const p = Career.prizes(T.fee, T.foes + 1).map(num); text.append(el('b', `${t + 1}. ${l.name}`), el('div', open ? `${T.foes} opponents, ${['easy', 'normal', 'tough'][T.skill]}. Prizes: ${p.slice(0, -1).join(', ')} and ${p.at(-1)}.` : `Beat ${TABLES[t - 1].boss} to open this table.`));
       if (open) text.append(el('div', c.beaten[t] ? `${T.boss}: beaten` : career.bossOpen(t) ? `${T.boss} is waiting for you. Winner takes ${num(T.bossFee * 2)}.` : `Boss: ${T.boss}. Win the table first.`, c.beaten[t] ? 'done' : ''));
       const btn = (label, fn, main, off) => { const b = el('button', label, main ? 'raise' : 'plain'); b.disabled = off; b.onclick = fn; acts.append(b); };
@@ -462,6 +463,21 @@
   document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
   $('bSet').onclick = () => { $('oSpeed').value = set.speed; $('oVol').value = set.vol; $('oAuto').checked = set.auto; $('oDrama').checked = set.drama; $('oAmb').value = set.amb; showSize(); $('lookNow').textContent = LOOKS[lookId()].name; $('bLook').hidden = !!event(); $('bForget').textContent = 'Clear'; $('dSet').showModal(); };
   $('oSpeed').onchange = e => { set.speed = +e.target.value; keep(); pace(); }; $('oVol').oninput = e => { set.vol = +e.target.value; keep(); }; $('oVol').onchange = () => play('chip'); $('oAmb').oninput = e => { set.amb = +e.target.value; keep(); };
+  // Download for offline use: the row only shows where this page can save a file
+  let saveFile = null; const app = window.Offline?.app, phone = /Android|iPhone|iPad/.test(navigator.userAgent);
+  const offline = () => { // on its own website the game installs as an app; elsewhere it saves as one file
+    const own = app?.ready; $('offRow').hidden = !saveFile && !own; $('bOffline').hidden = own && (app.installed || !app.ask && phone); $('bOffline').textContent = own && app.ask ? 'Install' : 'Download';
+    if (own) $('offNote').textContent = app.installed ? 'Installed. The game works without internet.' : app.ask ? 'Install the game as an app on this device.' : phone ? "Open your browser's menu and choose Add to Home screen." : 'One file with the whole game and your progress so far.';
+    else if (phone) $('offNote').textContent = 'One file, meant for a computer. On a phone, install the game from its own website instead.';
+  };
+  if (window.Offline) { app.changed = offline; offline(); Offline.saver().then(f => { saveFile = f; offline(); }).catch(() => { }); }
+  $('bOffline').onclick = async () => {
+    if (app.ready && app.ask) return app.ask();
+    const b = $('bOffline'), note = t => { $('offNote').textContent = t; }; b.disabled = true; note('Packing the game...');
+    try { await saveFile('holdem-poker.html', await Offline.pack(Object.keys(LOOKS))); note('Done. Open holdem-poker.html in a browser to play.'); }
+    catch (e) { console.error(e); note(e?.code === 'declined' ? 'Not saved.' : e?.code === 'rate_limited' ? 'Please wait a moment and try again.' : /host_unavailable|extension_not_enabled/.test(e?.code) ? 'This app cannot save the file. Open the game in a browser and try there.' : 'That did not work. Try again, or open the game in a browser on a computer.'); }
+    b.disabled = false;
+  };
   const showSize = () => { $('oCards').value = cardK() * 100; $('cardsNow').textContent = set.cards ? `${Math.round(set.cards * 100)}%` : 'Automatic'; $('bCards').hidden = !set.cards; };
   const peek = on => { // while you drag, the menu makes way for the table and the slider drops to the bottom
     const r = $('cardRow'); $('dSet').classList.toggle('peek', on); r.style.transform = ''; if (on) r.style.transform = `translateY(${innerHeight - 26 - r.getBoundingClientRect().bottom}px)`;
@@ -488,11 +504,11 @@
   }
   let picked = null; // called with the chosen style
   for (const [id, l] of Object.entries(LOOKS)) {
-    const b = document.createElement('button'), im = new Image(), n = document.createElement('b'); im.src = `style-${id}.jpg`; im.alt = ''; im.width = 360; im.height = 216; n.textContent = l.name; b.append(im, n, l.note); b.dataset.look = id; $('looks').append(b);
+    const b = document.createElement('button'), im = new Image(), n = document.createElement('b'); im.src = picture(id); im.alt = ''; im.width = 360; im.height = 216; n.textContent = l.name; b.append(im, n, l.note); b.dataset.look = id; $('looks').append(b);
     b.onclick = () => { set.look = id; if (!S) set.last = 'free'; keep(); $('dLook').close(); };
   }
   const chooseLook = (then, only) => { picked = then; $('lCareer').hidden = $('lFree').hidden = !!only; $('lookHead').textContent = only ? 'Choose an art style' : 'What would you like to play?';
-    if (!only) { const a = stored(CKEY)?.opt.career, n = a?.t ?? career.next; $('lCareerNote').textContent = a ? `Continue at table ${n + 1}, ${LOOKS[TABLES[n].look].name}` : career.champion ? 'You are the champion of all five tables' : `Table ${n + 1} of 5, ${LOOKS[TABLES[n].look].name}. ${num(career.s.bank)} in the bank`; $('lCareerPic').src = `style-${TABLES[n].look}.jpg`; }
+    if (!only) { const a = stored(CKEY)?.opt.career, n = a?.t ?? career.next; $('lCareerNote').textContent = a ? `Continue at table ${n + 1}, ${LOOKS[TABLES[n].look].name}` : career.champion ? 'You are the champion of all five tables' : `Table ${n + 1} of 5, ${LOOKS[TABLES[n].look].name}. ${num(career.s.bank)} in the bank`; $('lCareerPic').src = picture(TABLES[n].look); }
     $('oAsk').checked = set.ask; document.querySelectorAll('#looks button').forEach(b => b.setAttribute('aria-pressed', b.dataset.look === set.look)); $('dLook').showModal(); $('dLook').scrollTop = 0; };
   $('dLook').addEventListener('close', () => { const f = picked; picked = null; f?.(); });
   $('lCareer').onclick = () => { picked = null; $('dLook').close(); showCareer(); };

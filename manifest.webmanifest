@@ -1,0 +1,16 @@
+{
+  "name": "Back room hold'em",
+  "short_name": "Hold'em",
+  "description": "No-limit Texas Hold'em in 3D against computer opponents.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#2a1219",
+  "theme_color": "#2a1219",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
