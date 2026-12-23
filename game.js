@@ -42,7 +42,7 @@
 
   // ---------- Sound ----------
   let ac = null, snd = null;
-  const set = { vol: 70, auto: false, drama: true, speed: 1.1, look: 'classic', ask: true, amb: 40, last: 'free' }; try { Object.assign(set, JSON.parse(localStorage.getItem('holdem-set-1'))); } catch { }
+  const set = { vol: 70, auto: false, drama: true, speed: 1.1, look: 'classic', ask: true, cards: 0, amb: 40, last: 'free' }; try { Object.assign(set, JSON.parse(localStorage.getItem('holdem-set-1'))); } catch { }
   let shelf = null; try { shelf = localStorage; } catch { }
   const club = Club.club(shelf);
   const keep = () => { try { localStorage.setItem('holdem-set-1', JSON.stringify(set)); } catch { } snd?.level(set.vol, set.amb); };
@@ -166,11 +166,22 @@
 
   // A phone, or a window just as small: the cards on the table are drawn larger. Checked at the start of every hand.
   const onPhone = () => Math.min(innerWidth, innerHeight) < 520 && (innerWidth < 520 || matchMedia('(pointer: coarse)').matches);
-  const grow = (c, k) => { if (S.phone) c.scale.setScalar(k); return c; };
+  // Card size: 1 is the smallest table size that reads well on a computer. set.cards is your own choice, 0 means automatic.
+  const cardK = () => set.cards || (S?.phone ? 1.9 : 1);
+  const boardAt = j => { const k = cardK() - 1; return S.V((j - 2) * (.3 + k * .267), S.TOP + .062 + k * .06, .02 + k * .045); };
+  const holeAt = (s, r, open) => { // face down in front of the player, or open and turned toward the camera
+    const to = s.card.clone(), k = cardK() - 1; if (open) { to.x = (to.x + (r ? .15 : -.15) * (1 + k * .6)) * .93; to.y = S.TOP + .05 + k * .033; to.z *= s === S.seats[0] ? .97 : .93; return to; }
+    const side = (r ? .1 : -.1) * (1 + k * .4); to.x += Math.cos(s.face) * side; to.z -= Math.sin(s.face) * side; to.y += r * .004; return to;
+  };
+  const place = (c, part, at) => { c.part = part; c.at = at; c.scale.setScalar(1 + (cardK() - 1) * part); return c; }; // part: how much of the extra size this card gets
+  function sizeCards() { // also moves what already lies on the table
+    if (!S) return; S.pot.position.z = -.47 - (cardK() - 1) * .145;
+    for (const c of S.cards.children) if (c.at) { c.scale.setScalar(1 + (cardK() - 1) * c.part); c.position.copy(c.at()); if (c.lift) { c.position.y += .05; c.position.z += .07; } }
+  }
   // ---------- One hand on the table ----------
   async function playHand(me) {
     const ok = guard(me); save(); G.pos = P.positions(G.pos, G.stacks); const b = G.pos.button; G.no++; G.canShow = false; $('odds').hidden = true; tags.dealer.say.textContent = ''; let lastFold = 0; const start = G.stacks.slice(), told = {}, inPot = {}; const big = {}; // each player's biggest gamble this hand quick = 1; pace();
-    S.setPhone(onPhone()); const sb = blind(); S.cards.clear(); S.pot.clear(); S.pot.amount = 0; shown = { board: [] };
+    S.setPhone(onPhone()); sizeCards(); const sb = blind(); S.cards.clear(); S.pot.clear(); S.pot.amount = 0; shown = { board: [] };
     hand = new P.Hand({ stacks: G.stacks, ...G.pos, sb, bb: sb * 2 });
     info(); log(`Hand ${G.no}, blinds ${num(sb)}/${num(sb * 2)}`, true); msg(G.no > 1 && LEVELS.includes(sb) && sb !== G.lastBlind && G.lastBlind ? `Blinds are now ${num(sb)}/${num(sb * 2)}.` : ''); buttons();
     S.seats.forEach((s, i) => { s.who.mood = 0; s.who.stop(); s.cards = []; S.chips(s.bet, 0); { tags[i].mini.replaceChildren(); tags[i].box.classList.remove('win', 'gone'); did(i, ''); if (!G.stacks[i]) { s.who.root.visible = false; tags[i].box.classList.add('gone'); } } });
@@ -189,9 +200,9 @@
     await ok(S.wait(.5));
     const flying = [];
     for (let r = 0; r < 2; r++) for (const i of hand.order) {
-      const s = S.seats[i], c = grow(S.card(hand.p[i].hole[r]), 1.35); s.cards.push(c); if (i) c.setHidden = true;
-      const to = s.card.clone(), side = (r ? .1 : -.1) * (S.phone ? 1.35 : 1); to.x += Math.cos(s.face) * side; to.z -= Math.sin(s.face) * side; to.y += r * .004; play('card'); S.dealer.who.do('deal');
-      flying.push(S.move(c, to, .4, .25, s.face + Math.PI + (r ? -.12 : .12))); await ok(S.wait(.09));
+      const s = S.seats[i], c = place(S.card(hand.p[i].hole[r]), .4, null); s.cards.push(c); if (i) c.setHidden = true;
+      const at = () => holeAt(s, r), to = at(); play('card'); S.dealer.who.do('deal');
+      flying.push(S.move(c, to, .4, .25, s.face + Math.PI + (r ? -.12 : .12)).then(() => { c.at = at; c.position.copy(at()); })); await ok(S.wait(.09));
     }
     await ok(Promise.all(flying)); shown.mine = true; mine(); S.seats[0].who.do('peek');
 
@@ -207,7 +218,7 @@
         const o = G.seen[i]; o.acts++; if (r.kind === 'raise') o.raises++; if (!hand.street && (r.kind === 'call' || r.kind === 'raise') && !inPot[i]) { inPot[i] = true; o.vpip++; } const you = !i, name = G.who[i].name, s = you ? '' : 's'; let t;
         if (r.kind === 'fold') {
           t = `fold${s}`; if (i) lastFold = i; w.do('fold'); say(i, 'fold', .25); play('fold'); did(i, 'Folded'); tags[i].box.classList.add('gone');
-          for (const c of S.seats[i].cards) S.move(c, S.V(S.dealer.pos.x - .42 + Math.random() * .12, S.TOP + .004 + Math.random() * .02, S.dealer.pos.z * .545 + Math.random() * .08), .5, .12, Math.random() * 3).then(() => { });
+          for (const c of S.seats[i].cards) c.at = null, S.move(c, S.V(S.dealer.pos.x - .42 + Math.random() * .12, S.TOP + .004 + Math.random() * .02, S.dealer.pos.z * .545 + Math.random() * .08), .5, .12, Math.random() * 3).then(() => { });
           if (you) { mine(); if (hand.left > 1) { quick = 1.8; pace(); buttons([['Skip to the end', () => { quick = 14; pace(); buttons(); }, 'fold']]); msg('You folded.'); } }
         } else if (r.kind === 'check') { t = `check${s}`; w.do('check'); play('knock'); did(i, 'Check'); }
         else {
@@ -229,7 +240,7 @@
       const chance = () => { const l = hand.p.map((_, i) => i).filter(i => !hand.p[i].folded), c = P.chances(l.map(i => hand.p[i].hole), hand.board, 2500); l.forEach((i, k) => did(i, `${Math.round(c[k] * 100)}% to win`)); };
       if (idle) { chance(); play('heart'); await ok(S.wait(1.1)); } else G.who.forEach((w, i) => { if (!hand.p[i].folded) did(i, hand.p[i].allin ? 'All in' : ''); });
       const from = hand.board.length, cs = hand.deal(); log(`${['', 'Flop', 'Turn', 'River'][hand.street]}: ${hand.board.map(P.cardText).join(' ')}`);
-      for (let k = 0; k < cs.length; k++) { const c = grow(S.card(cs[k]), 1.9); play('card'); S.dealer.who.do('deal'); const j = from + k; c.flip.rotation.x = .3; await ok(S.move(c, S.phone ? S.V((j - 2) * .54, S.TOP + .115, .06) : S.V((j - 2) * .3, S.TOP + .062, .02), .38, .2)); await ok(S.flip(c, .3)); c.board = cs[k]; shown.board.push(cs[k]); }
+      for (let k = 0; k < cs.length; k++) { const j = from + k, c = place(S.card(cs[k]), 1, null); play('card'); S.dealer.who.do('deal'); c.flip.rotation.x = .3; await ok(S.move(c, boardAt(j), .38, .2)); c.at = () => boardAt(j); c.position.copy(c.at()); await ok(S.flip(c, .3)); c.board = cs[k]; shown.board.push(cs[k]); }
       mine(); if (idle && hand.board.length < 5) chance(); await ok(S.wait(idle ? .8 : .45));
     }
 
@@ -247,7 +258,7 @@
     if (res.showdown) {
       for (const i of live) if (!mucked.has(i)) did(i, P.describe(res.scores[i])); for (const i of live) if (!mucked.has(i)) log(`${G.who[i].name} show${i ? 's' : ''} ${hand.p[i].hole.map(P.cardText).join(' ')}, ${P.describe(res.scores[i]).toLowerCase()}`);
       const used = new Set(top.flatMap(i => P.bestFive([...hand.p[i].hole, ...hand.board]))); // lift the winning cards
-      for (const c of S.cards.children) if (c.board != null && used.has(c.board)) { const y = c.position.y, z = c.position.z; S.tween(.4, k => { c.position.y = y + .05 * k; c.position.z = z + .07 * k; }); }
+      for (const c of S.cards.children) if (c.board != null && used.has(c.board)) { c.lift = true; const y = c.position.y, z = c.position.z; S.tween(.4, k => { c.position.y = y + .05 * k; c.position.z = z + .07 * k; }); }
     }
     for (const i of live) { const w = S.seats[i].who; w.mood = top.includes(i) ? 1 : -1; if (top.includes(i)) { w.do('win'); say(i, 'win', .8); tags[i].box.classList.add('win'); } else { w.do('lose'); say(i, 'lose', .5); } }
     const line = top.map(i => `${G.who[i].name} win${i ? 's' : ''} ${num(res.won[i])}`).join(', ') + (res.showdown && top.length === 1 ? ` with ${P.describe(res.scores[top[0]]).toLowerCase().replace(/^(pair|flush|straight|full)/, 'a $1')}` : top.length > 1 ? ', a split pot' : '');
@@ -340,7 +351,7 @@
     hand.p.forEach((p, i) => {
       if (p.folded || only != null && only !== i || shown['r' + i]) return; shown['r' + i] = true; const s = S.seats[i];
       s.cards.forEach((c, r) => { // turn toward the camera so you can read them
-        const to = s.card.clone(); to.x += (r ? .15 : -.15) * (S.phone ? 1.55 : 1); to.y = S.TOP + (S.phone ? .08 : .05); grow(c, 1.55); to.x *= .93; to.z *= i ? .93 : .97; c.flip.rotation.x = .24; todo.push(S.move(c, to, .4, .1, 0).then(() => S.flip(c, .35)));
+        const at = () => holeAt(s, r, true), to = at(); place(c, .6, null); c.flip.rotation.x = .24; todo.push(S.move(c, to, .4, .1, 0).then(() => { c.at = at; c.position.copy(at()); return S.flip(c, .35); }));
       }); if (i) tags[i].mini.replaceChildren(...p.hole.map(cardI)); play('card');
     });
     await ok(Promise.all(todo));
@@ -449,8 +460,15 @@
   $('bNew').onclick = newGame; $('nCancel').onclick = () => $('dNew').close(); $('nGo').onclick = () => { $('dNew').close(); sit({ foes: $('oFoes').value, skill: $('oSkill').value, mode: $('oMode').value }); };
   $('bRanks').onclick = () => { $('dRanks').showModal(); $('dRanks').focus(); $('dRanks').scrollTop = 0; }; $('bLog').onclick = () => { $('dLog').showModal(); $('dLog').scrollTop = 1e6; };
   document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
-  $('bSet').onclick = () => { $('oSpeed').value = set.speed; $('oVol').value = set.vol; $('oAuto').checked = set.auto; $('oDrama').checked = set.drama; $('oAmb').value = set.amb; $('lookNow').textContent = LOOKS[lookId()].name; $('bLook').hidden = !!event(); $('bForget').textContent = 'Clear'; $('dSet').showModal(); };
+  $('bSet').onclick = () => { $('oSpeed').value = set.speed; $('oVol').value = set.vol; $('oAuto').checked = set.auto; $('oDrama').checked = set.drama; $('oAmb').value = set.amb; showSize(); $('lookNow').textContent = LOOKS[lookId()].name; $('bLook').hidden = !!event(); $('bForget').textContent = 'Clear'; $('dSet').showModal(); };
   $('oSpeed').onchange = e => { set.speed = +e.target.value; keep(); pace(); }; $('oVol').oninput = e => { set.vol = +e.target.value; keep(); }; $('oVol').onchange = () => play('chip'); $('oAmb').oninput = e => { set.amb = +e.target.value; keep(); };
+  const showSize = () => { $('oCards').value = cardK() * 100; $('cardsNow').textContent = set.cards ? `${Math.round(set.cards * 100)}%` : 'Automatic'; $('bCards').hidden = !set.cards; };
+  const peek = on => { // while you drag, the menu makes way for the table and the slider drops to the bottom
+    const r = $('cardRow'); $('dSet').classList.toggle('peek', on); r.style.transform = ''; if (on) r.style.transform = `translateY(${innerHeight - 26 - r.getBoundingClientRect().bottom}px)`;
+  };
+  $('oCards').oninput = e => { set.cards = e.target.value / 100; keep(); showSize(); sizeCards(); };
+  $('oCards').onpointerdown = () => peek(true); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => peek(false)); $('dSet').addEventListener('close', () => peek(false));
+  $('bCards').onclick = () => { set.cards = 0; keep(); showSize(); sizeCards(); };
   $('bForget').onclick = () => { rivals.forget(); if (G) G.seen = G.who.map((w, i) => i ? rivals.of(w.name).seen : G.seen[0]); $('bForget').textContent = 'Cleared'; };
   $('oAuto').onchange = e => { set.auto = e.target.checked; keep(); }; $('oDrama').onchange = e => { set.drama = e.target.checked; keep(); };
   $('bStats').onclick = () => {

@@ -69,6 +69,7 @@ input[type=range]{flex:1;height:44px;accent-color:var(--brass);background:none;m
 h3{font-size:16px;margin:18px 0 10px}.big-go{display:flex;align-items:center;gap:16px;width:100%;padding:0;overflow:hidden;background:var(--brass);color:var(--ink);text-align:left}.big-go img{width:38%;max-width:200px;aspect-ratio:5/3;object-fit:cover;align-self:stretch}.big-go b{display:block;font:700 26px/1.1 Rokkitt,Georgia,serif}.big-go>span{padding:10px 14px 10px 0}
 #dCareer{width:min(700px,calc(100% - 24px))}.stop{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:10px 0;border-top:1px solid #0002;font-size:14px;line-height:1.35}.stop img{width:100%;aspect-ratio:5/3;object-fit:cover;border-radius:6px}.stop b{font-size:17px}.stop .done{font-weight:700}.shut img{filter:grayscale(1) brightness(.6)}.go{display:grid;gap:6px}.go button{padding:0 14px;font-weight:700;white-space:nowrap;box-shadow:inset 0 0 0 2px var(--ink)}.go .raise{box-shadow:none}.quiet{display:block;margin:10px auto 0;background:none;font-size:14px;text-decoration:underline}
 dialog{color-scheme:light}dialog .plain{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}dialog label .plain{width:auto;flex:none;padding:0 16px}
+#cardsNow{display:block;font-size:14px}#bCards{margin:6px 0 10px}.peek{overflow:visible!important;background:none!important;box-shadow:none!important}.peek::backdrop{opacity:0}.peek>*{visibility:hidden}.peek>#cardRow{visibility:visible;background:var(--cream);border-radius:8px;outline:10px solid var(--cream)}
 [hidden]{display:none!important}
 
 dialog{width:min(520px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border:0;border-radius:14px;padding:22px;background:var(--cream);color:var(--ink)}
@@ -145,6 +146,7 @@ select{background:#fff;color:var(--ink);padding:0 10px;font-size:16px;box-shadow
 <dialog id="dSet" tabindex="-1" autofocus><h2>Settings</h2>
   <label>Art style <span class="now"><span id="lookNow"></span> <button class="plain" id="bLook">Change</button></span></label>
   <label for="oSpeed">Pace <select id="oSpeed"><option value=".75">Relaxed</option><option value="1.1" selected>Normal</option><option value="2">Fast</option></select></label>
+  <label for="oCards" id="cardRow"><span>Cards on the table <span id="cardsNow"></span></span><input type="range" id="oCards" min="80" max="250" step="10"></label><button class="quiet" id="bCards">Set card size back to automatic</button>
   <label for="oVol">Volume of everything <input type="range" id="oVol" min="0" max="100" value="70"></label>
   <label for="oAmb">Background sound <input type="range" id="oAmb" min="0" max="100" value="40"></label>
   <label for="oAuto">Deal the next hand by itself <input type="checkbox" id="oAuto"></label>

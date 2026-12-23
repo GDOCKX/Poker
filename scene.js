@@ -246,7 +246,7 @@
       f.add(a, b); g.position.copy(DECK); cards.add(g); return g;
     }
     const redraw = () => { for (const c in faceTex) { faceTex[c].map.dispose(); faceTex[c].map = drawFace(+c); } };
-    const setPhone = v => { if (v === phone) return; phone = v; redraw(); pot.position.z = v ? -.6 : -.47; };
+    const setPhone = v => { if (v === phone) return; phone = v; redraw(); };
     const deckMesh = new T.Group(); scene.add(deckMesh); deckMesh.position.set(DECK.x, 0, DECK.z);
     const deckSide = mesh(box(CW * .94, .07, CH * .95), mat('#f4ecdc', .7), 0, TOP + .037, 0, deckMesh);
     const dt = mesh(plane, backMat, 0, TOP + .075, 0, deckMesh, false); dt.rotation.x = -PI / 2;
