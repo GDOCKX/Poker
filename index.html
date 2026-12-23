@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Back room hold'em</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rokkitt:wght@500;700&family=Figtree:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--ground:#2a1219;--panel:#3b1722;--line:#6d3340;--cream:#fff3df;--soft:#e3bfb0;--ink:#2a1219;--brass:#f0bd62;--red:#c62b34;--teal:#7fd0c8;--dealer:#2f6169;--gone:#cdb3a6;--did:#7a3b30}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--ground);color:var(--cream);font:500 16px/1.4 Figtree,system-ui,sans-serif;overflow:hidden}
+#game{position:relative;height:100%;overflow:hidden}
+canvas{position:absolute;left:0;top:0;width:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+h1,h2,.hand b,.big{font-family:Rokkitt,Georgia,serif;font-weight:700;line-height:1.05;margin:0}
+button,select{font:inherit;color:inherit;border:0;border-radius:8px;min-height:44px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+
+header{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:14px 16px;pointer-events:none}
+header{isolation:isolate}header::before{content:"";position:absolute;inset:0 0 -30px;z-index:-1;background:linear-gradient(var(--ground),transparent);opacity:.8}header>*{pointer-events:auto}
+h1{font-size:26px;text-shadow:0 2px 8px #1a0a0f}#info{font-size:14px;color:var(--cream);text-shadow:0 1px 5px #1a0a0f}
+nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+nav button{background:var(--panel);padding:0 13px;font-size:14px}nav button:hover{background:var(--line)}
+
+#tags{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;width:124px;padding:5px 8px 6px;border-radius:8px;background:var(--cream);color:var(--ink);text-align:center;font-size:14px;line-height:1.25;will-change:transform}
+.tag:not(.me):not(.dealer){pointer-events:auto;cursor:pointer}
+.tag b,.tag span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag .did{white-space:normal;font-size:13px;color:var(--did)}.tag .did:empty{display:none}
+.tag.dealer{background:var(--dealer);color:var(--cream);width:auto;padding-inline:12px}.tag.dealer .say{max-width:230px}
+.tag.turn{background:var(--brass)}.tag.turn .did{color:var(--ink)}
+.tag.gone{background:var(--gone)}.tag.win{background:var(--teal)}.tag.win .did{color:var(--ink)}
+.tag .say{position:absolute;left:50%;bottom:calc(100% + 7px);transform:translateX(-50%);width:max-content;max-width:180px;background:#fff;color:var(--ink);border-radius:12px;padding:6px 10px;font-size:14px}
+.tag .say:empty{display:none}.tag .say::after{content:"";position:absolute;left:calc(50% - 6px);top:100%;border:6px solid transparent;border-top-color:#fff;border-bottom:0}
+.mini{display:flex;justify-content:center;gap:4px;margin-top:3px}.mini:empty{display:none}
+.mini i{color:var(--ink);font:700 15px/1 Georgia,serif;background:#fff;border:1px solid #cbb;border-radius:4px;padding:3px 4px}
+.r{color:var(--red)!important}
+.amt{position:absolute;left:0;top:0;padding:1px 8px;border-radius:9px;background:var(--ink);color:var(--cream);font-size:13px;font-weight:700;white-space:nowrap}
+.amt.pot{background:var(--brass);color:var(--ink);font-size:15px}
+
+footer{position:absolute;inset:auto 0 0;background:var(--panel);padding:12px max(16px,calc(50% - 560px)) 14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 24px;align-items:center}
+.hand{display:flex;gap:14px;align-items:center}
+.pair{display:flex}
+.card{width:58px;height:82px;border-radius:7px;background:#fffdf6;color:var(--ink);font:700 25px/1 Georgia,serif;padding:6px 7px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 2px 6px #1a0a0f}
+.card+.card{margin-left:-8px;transform:rotate(5deg)}.card:first-child{transform:rotate(-4deg)}
+.card s{text-decoration:none;font-size:30px;align-self:flex-end}
+.card.none{background:var(--ground);box-shadow:inset 0 0 0 2px var(--line)}.pair.out{opacity:.45}
+.hand b{display:block;font-size:22px}.hand span{font-size:16px;font-weight:700}
+#board{display:none}
+#acts{display:grid;gap:10px;min-height:136px;align-content:space-between}
+#msg{min-height:22px;flex:1}.line{display:flex;gap:10px;align-items:center;height:28px}
+#bHint{min-height:28px;padding:0 14px;background:none;box-shadow:inset 0 0 0 1px var(--brass);color:var(--brass);font-size:14px;font-weight:700;position:relative}#bHint::after{content:"";position:absolute;inset:-8px 0}
+#tip{position:absolute;left:16px;z-index:1;max-width:min(360px,calc(100% - 24px));padding:10px 14px;border-radius:10px;background:var(--cream);color:var(--ink);font-size:15px;pointer-events:none}
+#toast{position:absolute;right:16px;max-width:300px;z-index:2;background:var(--brass);color:var(--ink);border-radius:12px;padding:12px 22px;text-align:center;font-size:15px;pointer-events:none;box-shadow:0 6px 24px #1a0a0f}#toast b{display:block;font:700 24px/1.1 Rokkitt,Georgia,serif}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;margin-bottom:16px;font-size:14px}.nums b{display:block;font:700 26px/1.1 Rokkitt,Georgia,serif}
+#cups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#cups div{padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.3;box-shadow:inset 0 0 0 1px #dcc0a4;color:#7d6257}#cups b{display:block;font-size:15px}#cups .got{background:var(--brass);color:var(--ink);box-shadow:none}.fine{font-size:14px;margin-top:12px!important}
+input[type=checkbox]{width:24px;height:24px;accent-color:#2f6169}dialog input[type=range]{accent-color:#2f6169;max-width:180px}
+.row{display:flex;gap:8px;align-items:center}
+.row button{flex:1 1 0;padding:0 10px;font-weight:700}
+.fold{background:var(--ground)}.call{background:var(--cream);color:var(--ink)}.raise{background:var(--brass);color:var(--ink)}
+.row button:not(:disabled):hover{filter:brightness(1.1)}
+.size button{flex:0 1 auto;background:none;box-shadow:inset 0 0 0 1px var(--line);font-size:14px;font-weight:500;padding:0 12px}
+input[type=range]{flex:1;height:44px;accent-color:var(--brass);background:none;margin:0;min-width:80px}
+#odds{position:absolute;left:16px;z-index:1;max-width:calc(100% - 24px);padding:8px 14px 10px;border-radius:10px;background:var(--cream);color:var(--ink);pointer-events:none}
+#odds table{border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}#odds th,#odds td{padding:3px 0 3px 16px;text-align:right;font-weight:500;white-space:nowrap}
+#odds th:first-child{padding-left:0;text-align:left}#odds tr:first-child th{font-size:13px;color:var(--did)}#oddsNote{font-size:13px;color:var(--did);max-width:300px;margin-top:4px}#odds .top{font-weight:700}
+#looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,45%),1fr));gap:12px}#looks button{padding:0 0 10px;overflow:hidden;background:#fff;color:var(--ink);font-size:14px;line-height:1.3;text-align:center;box-shadow:inset 0 0 0 1px #0003}#looks img{display:block;width:100%;height:auto;margin-bottom:8px;background:var(--panel)}#looks b{display:block;font-size:16px}#looks [aria-pressed=true]{outline:4px solid var(--brass);outline-offset:0}#looks button:focus-visible{outline:4px solid var(--teal)}#dLook{width:min(780px,calc(100% - 24px))}#dLook label{border:0;margin-top:14px}
+h3{font-size:16px;margin:18px 0 10px}.big-go{display:flex;align-items:center;gap:16px;width:100%;padding:0;overflow:hidden;background:var(--brass);color:var(--ink);text-align:left}.big-go img{width:38%;max-width:200px;aspect-ratio:5/3;object-fit:cover;align-self:stretch}.big-go b{display:block;font:700 26px/1.1 Rokkitt,Georgia,serif}.big-go>span{padding:10px 14px 10px 0}
+#dCareer{width:min(700px,calc(100% - 24px))}.stop{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:10px 0;border-top:1px solid #0002;font-size:14px;line-height:1.35}.stop img{width:100%;aspect-ratio:5/3;object-fit:cover;border-radius:6px}.stop b{font-size:17px}.stop .done{font-weight:700}.shut img{filter:grayscale(1) brightness(.6)}.go{display:grid;gap:6px}.go button{padding:0 14px;font-weight:700;white-space:nowrap;box-shadow:inset 0 0 0 2px var(--ink)}.go .raise{box-shadow:none}.quiet{display:block;margin:10px auto 0;background:none;font-size:14px;text-decoration:underline}
+dialog{color-scheme:light}dialog .plain{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}dialog label .plain{width:auto;flex:none;padding:0 16px}
+[hidden]{display:none!important}
+
+dialog{width:min(520px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;border:0;border-radius:14px;padding:22px;background:var(--cream);color:var(--ink)}
+dialog:focus{outline:none}dialog::backdrop{background:#1a0a0fb0}
+dialog h2{font-size:30px;margin-bottom:12px}dialog p{margin:0 0 14px}
+dialog .row{margin-top:18px}.now{display:flex;gap:12px;align-items:center;text-align:right}.now button{padding:0 14px;font-weight:700}dialog .plain{box-shadow:inset 0 0 0 2px var(--ink)}
+label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid #e5cdb4}
+select{background:#fff;color:var(--ink);padding:0 10px;font-size:16px;box-shadow:inset 0 0 0 1px #b99}
+.ranks>div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #e5cdb4}.ranks .mini{margin:0}
+#log{list-style:none;margin:0;padding:0;font-size:15px}#log li{padding:4px 0}#log .h{font-weight:700;margin-top:10px;border-bottom:1px solid #d9b99c}
+#load{position:absolute;inset:0;z-index:2;display:grid;place-content:center;text-align:center;background:var(--ground);padding:24px}#load .big{font-size:38px}
+
+@media(max-width:760px){
+ header{padding:10px 12px;flex-direction:column;gap:6px}h1{font-size:21px}#info{font-size:13px}nav{justify-content:flex-start;gap:5px}nav{gap:4px}nav button{padding:0 6px;font-size:13px}#bNew span{display:none}
+ .stop{grid-template-columns:84px minmax(0,1fr)}.stop .go{grid-column:1/-1;grid-auto-flow:column}
+ .tag{width:88px;font-size:13px;padding:4px 5px}
+ .tag.dealer{width:auto}.tag.dealer.quiet{visibility:hidden}
+ #tip{left:12px}#toast{right:12px;bottom:auto!important;top:104px;padding:8px 14px}#bView{display:none}
+ #cups{grid-template-columns:minmax(0,1fr)}#odds{left:12px;padding:6px 10px 8px}#odds table{font-size:14px}#odds th,#odds td{padding-left:11px}
+ footer{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 12px 12px}
+ .card{width:46px;height:64px;font-size:20px;padding:5px 6px}.card s{font-size:22px}.hand b{font-size:19px}
+ #acts{min-height:180px}.tag .say{max-width:140px}
+ #board{display:flex;margin:0 0 0 auto;flex:none}
+ .size button{padding:0 9px}.size{flex-wrap:wrap}.size input{flex-basis:100%;order:-1;height:32px}.size button{flex:1}
+}
+@media(max-width:760px) and (max-width:430px){#board i{font-size:13px;padding:3px 2px}.mini{gap:2px}}
+@media(max-height:520px){footer{padding-block:6px;gap:6px 18px}.card{width:44px;height:58px;font-size:19px}.card s{font-size:20px}#msg{font-size:14px}#acts{min-height:118px}h1{display:none}}
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="view" aria-label="Poker table in 3D. Drag to look around, scroll or pinch to zoom."></canvas>
+  <div id="tags"></div>
+  <header>
+    <div><h1 id="title">Back room hold'em</h1><div id="info"></div></div>
+    <nav>
+      <button id="bView">Camera</button><button id="bRanks">Ranks</button><button id="bLog">History</button><button id="bStats">Trophies</button><button id="bSet">Settings</button><button id="bCareer">Career</button><button id="bNew">New<span> game</span></button>
+    </nav>
+  </header>
+  <div id="tip" class="note" hidden></div>
+  <div id="toast" role="status" hidden></div>
+  <div id="odds" hidden><table id="oddsRows"></table><div id="oddsNote" hidden></div></div>
+  <footer id="bar">
+    <div class="hand">
+      <div class="pair" id="mine"></div>
+      <div><b id="made"></b><span id="chips"></span></div>
+      <div class="mini" id="board"></div>
+    </div>
+    <div id="acts">
+      <div class="line"><div id="msg" role="status"></div><button id="bHint" hidden>Hint</button></div>
+      <div class="row size" id="size" hidden>
+        <input type="range" id="slide" aria-label="Raise size"><button data-f="0">Min</button><button data-f=".5">½ pot</button><button data-f="1">Pot</button><button data-f="9">All in</button>
+      </div>
+      <div class="row" id="play" hidden><button class="fold" id="bFold">Fold</button><button class="call" id="bCall">Check</button><button class="raise" id="bRaise">Raise</button></div>
+      <div class="row" id="extra" hidden></div>
+    </div>
+  </footer>
+  <div id="load"><div><div class="big">Setting the table</div><p id="loadMsg">Shuffling up and lighting the lamp.</p></div></div>
+</div>
+
+<dialog id="dNew" tabindex="-1" autofocus><h2>New game</h2>
+  <p id="nNote" hidden>This is a free game. Your career table is kept, and you can go back to it from Career.</p>
+  <p>Everyone starts with 2,000 chips and blinds of 10/20. In a tournament the blinds go up every eight hands, in a turbo every four, and the last player with chips wins. In a cash game the blinds stay put and everyone buys back in.</p>
+  <p>The others bluff, and they watch you. If everyone folds to you, you may show your cards: a shown bluff gets you more calls, a real hand gets you more folds. Keep an eye on them too: everyone has a habit that can give away a bluff. Tap a name to see what you have noticed.</p>
+  <p>Casino tournament rules, with a fresh deck every hand shuffled by your device's cryptographic random generator.</p>
+  <label for="oFoes">Opponents <select id="oFoes"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option></select></label>
+  <label for="oSkill">How well they play <select id="oSkill"><option value="0">Easy</option><option value="1" selected>Normal</option><option value="2">Tough</option></select></label>
+  <label for="oMode">Game <select id="oMode"><option value="tour" selected>Tournament</option><option value="turbo">Turbo tournament</option><option value="cash">Cash game</option></select></label>
+  <div class="row"><button class="plain" id="nCancel">Cancel</button><button class="raise" id="nGo">Deal me in</button></div>
+</dialog>
+<dialog id="dRanks" tabindex="-1" autofocus><h2>Hand ranks, best first</h2><div class="ranks" id="ranks"></div>
+  <p style="margin-top:14px">Your best five cards count, from your two and the five on the table. Keys: F fold, C check or call, R raise, V camera.</p>
+  <div class="row"><button class="raise" data-close>Back to the table</button></div></dialog>
+<dialog id="dSet" tabindex="-1" autofocus><h2>Settings</h2>
+  <label>Art style <span class="now"><span id="lookNow"></span> <button class="plain" id="bLook">Change</button></span></label>
+  <label for="oSpeed">Pace <select id="oSpeed"><option value=".75">Relaxed</option><option value="1.1" selected>Normal</option><option value="2">Fast</option></select></label>
+  <label for="oVol">Volume of everything <input type="range" id="oVol" min="0" max="100" value="70"></label>
+  <label for="oAmb">Background sound <input type="range" id="oAmb" min="0" max="100" value="40"></label>
+  <label for="oAuto">Deal the next hand by itself <input type="checkbox" id="oAuto"></label>
+  <label>What opponents remember, and your notes on them <button class="plain" id="bForget">Clear</button></label>
+  <label for="oDrama">Move closer when someone is all in <input type="checkbox" id="oDrama" checked></label>
+  <div class="row"><button class="raise" data-close>Back to the table</button></div></dialog>
+<dialog id="dLook" tabindex="-1" autofocus><h2 id="lookHead">Choose your table</h2>
+  <button id="lCareer" class="big-go"><img id="lCareerPic" alt=""><span><b>Career</b><span id="lCareerNote"></span></span></button><h3 id="lFree">Or play a free game at one of these tables</h3><div id="looks"></div>
+  <label for="oAsk">Ask this when the game opens <input type="checkbox" id="oAsk"></label></dialog>
+<dialog id="dCareer" tabindex="-1" autofocus><h2>Career</h2><div class="nums" id="cBank"></div><p id="cNote"></p><div id="cTables"></div>
+  <div class="row"><button class="plain" id="cFree">Free game</button><button class="raise" id="cBack">Close</button></div><button class="quiet" id="cReset"></button></dialog>
+<dialog id="dStats" tabindex="-1" autofocus><h2>Trophies</h2><div class="nums" id="nums"></div><div id="cups"></div><p class="fine">Kept in this browser, across all your games.</p><div class="row"><button class="raise" data-close>Back to the table</button></div></dialog>
+<dialog id="dWho" tabindex="-1" autofocus><h2 id="wName"></h2><p id="wStyle"></p><div class="nums" id="wNums"></div><p id="wHabit"></p><p id="wPast"></p><div class="row"><button class="raise" data-close>Back to the table</button></div></dialog>
+<dialog id="dLog" tabindex="-1" autofocus><h2>Hand history</h2><ul id="log"></ul><div class="row"><button class="raise" data-close>Back to the table</button></div></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+<script src="engine.js"></script>
+<script src="club.js"></script>
+<script src="looks.js"></script>
+<script src="career.js"></script>
+<script src="lines.js"></script>
+<script src="sound.js"></script>
+<script src="scene.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
