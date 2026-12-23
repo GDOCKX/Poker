@@ -210,6 +210,7 @@
 
     // ---------- Cards ----------
     const CW = .27, CH = .378, ink = ['#1b1a22', '#c62b34', '#c62b34', '#1b1a22'];
+    let phone = false; // small screen: bigger cards with one large number and suit
     const round = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
     const suitOf = c => [c & 3, Poker.RANKS[c >> 2] === 'T' ? '10' : Poker.RANKS[c >> 2]];
     const drawFace = c => paint(256, 358, (g, w, h) => {
@@ -222,6 +223,7 @@
       }
       g.fillStyle = q?.edge || q?.bg || '#fffdf6'; round(g, 0, 0, w, h, 24); g.fill(); if (q) { g.fillStyle = q.bg; const e = q.edge ? q.thick || 7 : 0; round(g, e, e, w - 2 * e, h - 2 * e, 19); g.fill(); }
       g.fillStyle = q ? q.ink[+red] : ink[s];
+      if (phone) { g.font = `700 ${t === '10' ? 190 : 220}px Georgia, serif`; g.fillText(t, t === '10' ? 122 : 128, 106); g.font = '200px Georgia, serif'; g.fillText(suit, 128, 256); return; }
       g.font = `700 ${t === '10' ? 104 : 124}px Georgia, serif`; g.fillText(t, 70, 74); g.font = '78px Georgia, serif'; g.fillText(suit, 70, 164);
       g.font = '190px Georgia, serif'; g.fillText(suit, 158, 252);
     });
@@ -243,6 +245,8 @@
       g.setFace = v => { a.material = faceMat(v); };
       f.add(a, b); g.position.copy(DECK); cards.add(g); return g;
     }
+    const redraw = () => { for (const c in faceTex) { faceTex[c].map.dispose(); faceTex[c].map = drawFace(+c); } };
+    const setPhone = v => { if (v === phone) return; phone = v; redraw(); pot.position.z = v ? -.6 : -.47; };
     const deckMesh = new T.Group(); scene.add(deckMesh); deckMesh.position.set(DECK.x, 0, DECK.z);
     const deckSide = mesh(box(CW * .94, .07, CH * .95), mat('#f4ecdc', .7), 0, TOP + .037, 0, deckMesh);
     const dt = mesh(plane, backMat, 0, TOP + .075, 0, deckMesh, false); dt.rotation.x = -PI / 2;
@@ -528,7 +532,7 @@
       scene.background = new T.Color(look.bg || '#2a1219'); scene.fog = look.fog ? new T.FogExp2(...look.fog) : null; gl.toneMapping = look.flat ? T.NoToneMapping : T.ACESFilmicToneMapping; gl.toneMappingExposure = look.exposure || 1.05;
       ink3?.end(); ink3 = look.post ? postKit(look.post) : null; fitPost();
       room = look.room ? look.room(kit) : backRoom(); if (look.room) bake(home);
-      for (const c in faceTex) { faceTex[c].map.dispose(); faceTex[c].map = drawFace(+c); } backMat.map.dispose(); backMat.map = drawBack();
+      redraw(); backMat.map.dispose(); backMat.map = drawBack();
       deckSide.material.dispose(); deckSide.material = styled(look.deck || '#f4ecdc', .7); btn.material = btn.material.map(m => styled('#fffdf6', .4, 0, m.map ? { map: m.map } : undefined));
       DENOM.forEach(([, m]) => m.forEach(q => { q.map.dispose(); q.dispose(); })); DENOM = denoms(); for (const n in colGeo) colGeo[n].dispose(); colGeo = {};
       for (const g of [pot, ...seats.flatMap(s => [s.chips, s.bet])]) if (g.amount) chips(g, g.amount, g === pot ? 5 : g.cols);
@@ -552,7 +556,7 @@
       if (draw) render();
     }
     setLook(style);
-    return { gl, dealer, seat, get seats() { return seats; }, card, cards, chips, pot, btn, tween, wait, move, flip, cancel, confetti, closeUp, resize, lighten, point, tick, look: lookAt, setLook, setView, VIEWS, V, TOP, set speed(v) { speed = v; }, get speed() { return speed; } };
+    return { gl, dealer, seat, get seats() { return seats; }, card, cards, chips, pot, btn, tween, wait, move, flip, cancel, confetti, closeUp, resize, setPhone, get phone() { return phone; }, lighten, point, tick, look: lookAt, setLook, setView, VIEWS, V, TOP, set speed(v) { speed = v; }, get speed() { return speed; } };
   }
   window.Stage = { make };
 })();
